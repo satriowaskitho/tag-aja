@@ -17,9 +17,7 @@ Route::middleware([
     config('jetstream.auth_session'),
     'verified',
 ])->group(function () {
-    Route::get('/dashboard', function () {
-        return view('dashboard');
-    })->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::get('family.index', [FamilyController::class, 'index'])->name('family.index');
     Route::get('/family/{id}/edit', [FamilyController::class, 'edit'])->name('family.edit');
@@ -35,12 +33,12 @@ Route::middleware([
     Route::get('/get-rt-by-kelurahan/{kelurahanId}', [FamilyController::class, 'getRtByKelurahan'])->name('get.rt.by.kelurahan');
     Route::get('/families/export', [FamilyController::class, 'export'])->name('families.export');
     Route::get('/family-members/export', [FamilyMemberController::class, 'export'])->name('family-members.export');
-    Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth'])->name('dashboard');
 
-    // routes/web.php
-    Route::get('user.index', [UserController::class, 'index'])->name('user.index');
-    Route::post('user.store', [UserController::class, 'store'])->name('user.store');
-    Route::get('user/{id}/edit', [UserController::class, 'edit'])->name('user.edit');
-    Route::put('user/{id}', [UserController::class, 'update'])->name('user.update');
-    Route::delete('user.delete/{id}', [UserController::class, 'destroy'])->name('user.destroy');
+    Route::middleware(['admin'])->group(function () {
+        Route::get('user.index', [UserController::class, 'index'])->name('user.index');
+        Route::post('user.store', [UserController::class, 'store'])->name('user.store');
+        Route::get('user/{id}/edit', [UserController::class, 'edit'])->name('user.edit');
+        Route::put('user/{id}', [UserController::class, 'update'])->name('user.update');
+        Route::delete('user.delete/{id}', [UserController::class, 'destroy'])->name('user.destroy');
+    });
 });

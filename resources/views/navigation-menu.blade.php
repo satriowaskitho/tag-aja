@@ -165,9 +165,11 @@
             <x-responsive-nav-link href="{{ route('family.create') }}" :active="request()->routeIs('family.create')">
                 {{ __('Tambah Keluarga') }}
             </x-responsive-nav-link>
+            @if (auth()->user()->role === 'admin')
             <x-responsive-nav-link href="{{ route('user.index') }}" :active="request()->routeIs('user.index')">
                 {{ __('Manajemen Pengguna') }}
             </x-responsive-nav-link>
+            @endif
         </div>
 
         <!-- Responsive Settings Options -->

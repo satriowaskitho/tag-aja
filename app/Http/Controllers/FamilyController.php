@@ -27,8 +27,9 @@ class FamilyController extends Controller
             $query->where('created_by', $user->id);
         } elseif ($user->role === 'supervisor') {
             $query->where('kelurahan_id', $user->kelurahan_id);
+        } elseif ($user->role !== 'admin') {
+            abort(403, 'Role tidak valid.');
         }
-        // admin: tanpa filter (semua data)
 
         // FILTER PENCARIAN
         if ($request->filled('search')) {
@@ -169,7 +170,7 @@ class FamilyController extends Controller
             'blt_village' => 'required',
             'other_assistance' => 'required',
             'house_photo' => 'nullable|image|mimes:jpeg,png,jpg',
-            'temp_photo' => 'nullable|string',
+            'temp_photo' => ['nullable', 'string', 'regex:/^[A-Za-z0-9]{10,40}(\.(jpe?g|png))?$/i'],
 
             // MEMBERS
             'members' => 'required|array',
@@ -236,12 +237,12 @@ class FamilyController extends Controller
             $path = null;
 
             // CEK TEMP PHOTO DULU
-            if ($request->has('temp_photo') && !empty($request->temp_photo)) {
-                $tempId = $request->temp_photo;
+            if ($request->filled('temp_photo')) {
+                $tempBase = pathinfo($request->input('temp_photo'), PATHINFO_FILENAME);
                 $files = Storage::disk('public')->files('temp');
 
                 foreach ($files as $file) {
-                    if (strpos($file, $tempId) !== false) {
+                    if (pathinfo($file, PATHINFO_FILENAME) === $tempBase) {
                         // Dapatkan ekstensi file
                         $extension = pathinfo($file, PATHINFO_EXTENSION);
 
@@ -283,7 +284,7 @@ class FamilyController extends Controller
                 // Format: NamaBersih-TahunBulanTanggal-JamMenitDetik.ekstensi
                 $namaBersih = Str::slug($kepalaKeluarga ?: 'keluarga', '-');
                 $timestamp = Carbon::now()->format('Ymd-His');
-                $extension = $file->getClientOriginalExtension();
+                $extension = strtolower($file->extension() ?: 'jpg');
                 $namaFile = $namaBersih . '-' . $timestamp . '.' . $extension;
 
                 // Cek ukuran file
@@ -384,10 +385,11 @@ class FamilyController extends Controller
             }
 
             // Hapus file temp kalau ada (TAMBAHKAN INI)
-            if ($request->has('temp_photo')) {
+            if ($request->filled('temp_photo') && preg_match('/^[A-Za-z0-9]{10,40}(\.(jpe?g|png))?$/i', $request->input('temp_photo'))) {
+                $tempBase = pathinfo($request->input('temp_photo'), PATHINFO_FILENAME);
                 $files = Storage::disk('public')->files('temp');
                 foreach ($files as $file) {
-                    if (strpos($file, $request->temp_photo) !== false) {
+                    if (pathinfo($file, PATHINFO_FILENAME) === $tempBase) {
                         Storage::disk('public')->delete($file);
                         break;
                     }
@@ -403,6 +405,7 @@ class FamilyController extends Controller
     public function edit($id)
     {
         $family = Family::with('members')->findOrFail($id);
+        $this->authorizeFamilyAccess($family);
 
         // KONVERSI TANGGAL
         foreach ($family->members as $member) {
@@ -420,6 +423,9 @@ class FamilyController extends Controller
 
     public function update(Request $request, $id)
     {
+        $family = Family::findOrFail($id);
+        $this->authorizeFamilyAccess($family);
+
         // 1. CEK UKURAN FILE DULU (SEBELUM VALIDASI LARAVEL)
         if ($request->hasFile('house_photo') && $request->file('house_photo')->getSize() > 5242880) {
             return redirect()->back()
@@ -490,6 +496,7 @@ class FamilyController extends Controller
             'blt_village' => 'required|in:Ya,Tidak',
             'other_assistance' => 'required',
             'house_photo' => 'nullable|image|mimes:jpeg,png,jpg',
+            'temp_photo' => ['nullable', 'string', 'regex:/^[A-Za-z0-9]{10,40}(\.(jpe?g|png))?$/i'],
 
             // MEMBERS
             'members' => 'required|array',
@@ -561,17 +568,15 @@ class FamilyController extends Controller
         DB::beginTransaction();
 
         try {
-            $family = Family::findOrFail($id);
-
             // PROSES UPLOAD FOTO (JIKA ADA FILE BARU)
             $path = $family->house_photo; // Pakai foto lama sebagai default
             // CEK TEMP PHOTO DULU (TAMBAHKAN BLOK INI)
-            if ($request->has('temp_photo') && !empty($request->temp_photo)) {
-                $tempId = $request->temp_photo;
+            if ($request->filled('temp_photo')) {
+                $tempBase = pathinfo($request->input('temp_photo'), PATHINFO_FILENAME);
                 $files = Storage::disk('public')->files('temp');
 
                 foreach ($files as $file) {
-                    if (strpos($file, $tempId) !== false) {
+                    if (pathinfo($file, PATHINFO_FILENAME) === $tempBase) {
                         $extension = pathinfo($file, PATHINFO_EXTENSION);
 
                         // Cari nama kepala keluarga
@@ -617,7 +622,7 @@ class FamilyController extends Controller
                 // Format nama file
                 $namaBersih = Str::slug($kepalaKeluarga ?: 'keluarga', '-');
                 $timestamp = Carbon::now()->format('Ymd-His');
-                $extension = $file->getClientOriginalExtension();
+                $extension = strtolower($file->extension() ?: 'jpg');
                 $namaFile = $namaBersih . '-' . $timestamp . '.' . $extension;
 
                 // Cek ukuran file
@@ -725,8 +730,9 @@ class FamilyController extends Controller
 
     public function destroy($id)
     {
-        // Mencari data shop berdasarkan ID yang diteruskan melalui URL
+        // Mencari data keluarga berdasarkan ID yang diteruskan melalui URL
         $family = Family::findOrFail($id);
+        $this->authorizeFamilyAccess($family);
 
         // Hapus semua anggota keluarga dulu
         $family->members()->delete();
@@ -752,6 +758,8 @@ class FamilyController extends Controller
             $query->where('created_by', $user->id);
         } elseif ($user->role === 'supervisor') {
             $query->where('kelurahan_id', $user->kelurahan_id);
+        } elseif ($user->role !== 'admin') {
+            abort(403, 'Role tidak valid.');
         }
 
         $families = $query->get();
@@ -809,5 +817,24 @@ class FamilyController extends Controller
         return response($content)
             ->header('Content-Type', 'text/csv; charset=UTF-8')
             ->header('Content-Disposition', 'attachment; filename="' . $filename . '"');
+    }
+
+    private function authorizeFamilyAccess(Family $family): void
+    {
+        $user = Auth::user();
+
+        if ($user->role === 'admin') {
+            return;
+        }
+
+        if ($user->role === 'supervisor' && (int) $family->kelurahan_id === (int) $user->kelurahan_id) {
+            return;
+        }
+
+        if ($user->role === 'petugas' && (int) $family->created_by === (int) $user->id) {
+            return;
+        }
+
+        abort(403, 'Anda tidak memiliki akses ke data keluarga ini.');
     }
 }

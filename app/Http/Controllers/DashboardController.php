@@ -24,6 +24,8 @@ class DashboardController extends Controller
         } elseif ($user->role === 'supervisor') {
             $keluargaQuery->where('kelurahan_id', $user->kelurahan_id);
             $anggotaQuery->whereHas('family', fn($q) => $q->where('kelurahan_id', $user->kelurahan_id));
+        } elseif ($user->role !== 'admin') {
+            abort(403, 'Role tidak valid.');
         }
         
         // STATISTIK UMUM

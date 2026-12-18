@@ -17,7 +17,7 @@ class FileController extends Controller
 
             $file = $request->file('file');
             $tempId = Str::random(20);
-            $extension = $file->getClientOriginalExtension();
+            $extension = strtolower($file->extension() ?: 'jpg');
             $filename = $tempId . '.' . $extension;
 
             // Simpan di folder temp
@@ -40,11 +40,15 @@ class FileController extends Controller
     public function deleteTemp(Request $request)
     {
         try {
-            $filename = $request->filename;
+            $request->validate([
+                'filename' => ['required', 'string', 'regex:/^[A-Za-z0-9]{10,40}(\.(jpe?g|png|\*))?$/i'],
+            ]);
+
+            $targetBase = pathinfo(str_replace('.*', '', $request->input('filename')), PATHINFO_FILENAME);
             $files = Storage::disk('public')->files('temp');
 
             foreach ($files as $file) {
-                if (strpos($file, str_replace('.*', '', $filename)) !== false) {
+                if (pathinfo($file, PATHINFO_FILENAME) === $targetBase) {
                     Storage::disk('public')->delete($file);
                     break;
                 }

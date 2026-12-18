@@ -17,8 +17,9 @@ class FamilyMemberController extends Controller
             $query->whereHas('family', fn($q) => $q->where('created_by', $user->id));
         } elseif ($user->role === 'supervisor') {
             $query->whereHas('family', fn($q) => $q->where('kelurahan_id', $user->kelurahan_id));
+        } elseif ($user->role !== 'admin') {
+            abort(403, 'Role tidak valid.');
         }
-        // admin: tanpa filter
 
         if ($request->filled('search')) {
             $search = $request->input('search');
@@ -54,6 +55,8 @@ class FamilyMemberController extends Controller
             $query->whereHas('family', fn($q) => $q->where('created_by', $user->id));
         } elseif ($user->role === 'supervisor') {
             $query->whereHas('family', fn($q) => $q->where('kelurahan_id', $user->kelurahan_id));
+        } elseif ($user->role !== 'admin') {
+            abort(403, 'Role tidak valid.');
         }
 
         $members = $query->get();

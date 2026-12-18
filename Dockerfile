@@ -16,7 +16,7 @@ COPY . .
 RUN npm run build
 
 # Stage 2: Composer dependencies
-FROM serversideup/php:8.3.37-cli AS composer-builder
+FROM serversideup/php:8.3.38-cli AS composer-builder
 
 USER root
 
@@ -35,11 +35,17 @@ COPY . .
 RUN composer dump-autoload --optimize --no-dev
 
 # Stage 3: Production image
-FROM serversideup/php:8.3.37-fpm-nginx
+FROM serversideup/php:8.3.38-fpm-nginx
 
 ENV PHP_OPCACHE_ENABLE=1
 
 USER root
+
+# Apply latest Debian security updates for OS packages
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
 # Set working directory
 WORKDIR /var/www/html
@@ -58,5 +64,5 @@ RUN chown -R www-data:www-data /var/www/html \
 # Switch to www-data user
 USER www-data
 
-# Expose port (serversideup/php:8.3.37-fpm-nginx uses 8080 by default)
+# Expose port (serversideup/php:8.3.38-fpm-nginx uses 8080 by default)
 EXPOSE 8080

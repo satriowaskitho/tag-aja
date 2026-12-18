@@ -54,6 +54,7 @@ class UserController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email,' . $id,
+            'password' => 'nullable|min:6',
             'role' => 'required|in:admin,supervisor,petugas',
             'kelurahan_id' => 'nullable|exists:kelurahans,id',
             'rt_rw_id' => 'nullable|exists:rt_rws,id',
@@ -79,6 +80,10 @@ class UserController extends Controller
     public function destroy($id)
     {
         $user = User::withCount('families')->findOrFail($id);
+
+        if ((int) $user->id === (int) auth()->id()) {
+            return redirect()->route('user.index')->with('error', 'Tidak dapat menghapus akun Anda sendiri.');
+        }
 
         if ($user->families_count > 0) {
             return redirect()->route('user.index')->with('error', 'Tidak dapat menghapus pengguna! Pengguna ini memiliki data tag keluarga yang terkait.');
